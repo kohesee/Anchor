@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+
+# Local model weights and vector indexes
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.index
+*.npz
+*.npy
+*.mat
+*.tar
+*.tgz
+
+# Dataset images and generated media
+**/images/
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.tiff
+
+# Generated evaluation output
+metrics.json
+
+# Local runtime output
+.streamlit/
+*.log
