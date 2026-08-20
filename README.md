@@ -11,6 +11,15 @@ The demo targets two independent datasets:
 
 The system keeps dataset-specific embedding spaces because the datasets do not share paired ground truth. A unified gateway provides one application entry point while preserving valid retrieval semantics.
 
+## Training snapshot
+
+- **Encoders:** ResNet-18 backbones with modality-specific input channels and projection into a shared 512-dimensional, L2-normalized embedding space.
+- **Objective:** InfoNCE contrastive loss for cross-modal alignment plus classification loss: BCE for BEN-14K multi-label targets and cross-entropy for DSRSID single-label targets.
+- **BEN-14K preprocessing:** Sentinel-1 VV/VH data uses Lee filtering and dual-polarization M-Chi-style features; Sentinel-2 data adds NDVI and NDWI channels.
+- **DSRSID preprocessing:** Panchromatic and multispectral pairs are standardized to the model input size used during training.
+- **Optical V2:** The SAR and multispectral encoders were frozen while a third RGB optical encoder was aligned to the existing BEN-14K embedding space.
+- **Deployment artifact:** Test-set embeddings and FAISS indexes are exported per modality for low-latency gallery search.
+
 ## Architecture
 
 ```mermaid
@@ -35,6 +44,20 @@ flowchart LR
 - Human-readable result explanations with similarity, labels, and confidence information.
 - Reproducible evaluation for BEN-14K F1@5/F1@10 and DSRSID precision/mAP metrics.
 - Mock-data fallback for interface development when private model and gallery assets are unavailable.
+
+## Reported test-set results
+
+The following values are from the Colab training/evaluation run, not a promise of identical latency on every machine. BEN-14K uses multi-label F1 with Jaccard relevance threshold $0.5$ and recall capped at $k$; DSRSID uses exact-class precision and mAP.
+
+| Dataset | Direction | Metric | Result | Mean latency |
+| --- | --- | ---: | ---: | ---: |
+| BEN-14K | SAR -> MS, $k=5$ | F1@5 | **0.6216** | 0.154 ms |
+| BEN-14K | Optical -> MS, $k=5$ | F1@5 | **0.6660** | 0.169 ms |
+| BEN-14K | Optical -> SAR, $k=5$ | F1@5 | **0.6145** | 0.173 ms |
+| DSRSID | PAN -> MS, $k=5$ | P@5 / mAP | **0.9238 / 0.8779** | 0.112 ms |
+| DSRSID | MS -> PAN, $k=5$ | P@5 / mAP | **0.9130 / 0.8765** | 0.123 ms |
+
+Training checkpoints: BEN-14K V1 was trained for 18 epochs, the Optical V2 alignment for 9 epochs, and DSRSID for 14 epochs. The public repository excludes these checkpoints and the source imagery.
 
 ## Repository structure
 
@@ -79,8 +102,8 @@ python -m scripts.verify_system
 python -m scripts.evaluate_retrieval
 ```
 
-`verify_system.py` checks all supported BEN-14K and DSRSID retrieval routes. `evaluate_retrieval.py` regenerates the ignored `metrics.json` from exported embeddings and FAISS indexes.
+`verify_system.py` checks all supported BEN-14K and DSRSID retrieval routes. `evaluate_retrieval.py` regenerates the ignored `metrics.json` from exported embeddings and FAISS indexes. The supplied benchmark used test-set exports; local latency varies with hardware and index contents.
 
 ## Scope
 
-BEN-14K and DSRSID are evaluated as separate trained pipelines because they do not provide cross-dataset paired labels. The public repository contains the application and evaluation code; restricted checkpoints, indexes, embeddings, and imagery remain local.
+BEN-14K and DSRSID are evaluated as separate trained pipelines because they do not provide cross-dataset paired labels. Physics re-ranking is implemented as an optional NDVI-consistency layer, but the reported benchmark excludes it where exported per-row NDVI metadata was unavailable. The public repository contains the application and evaluation code; restricted checkpoints, indexes, embeddings, and imagery remain local.
